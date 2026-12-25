@@ -19,3 +19,7 @@ OldGuard (OldRust) emulator from the earlier dump: local mock backend, fake laun
 - CompanyGuard release c1409 offsets are validated by 16-byte signatures; after a guard update the app refuses to patch until offsets are re-derived.
 - HWID spoof for CompanyGuard c1409 is experimental: the spoof module is verified on a test process (`hooks installed: ok=13 fail=0`), not verified against the live guard scanner in game.
 - MinHook is MIT-licensed; license files are kept in the corresponding `vendor_src/hwid_spoof/minhook` and `third_party/minhook` folders.
+
+## Contributors
+- **uikoll** ? author / reverse engineering / builds
+- **Claude (Anthropic)** ? honorary contributor, ?? ????? (see [CONTRIBUTORS.md](CONTRIBUTORS.md))
