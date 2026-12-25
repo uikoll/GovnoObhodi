@@ -9,7 +9,7 @@
 
 - `OldGuardEmu.exe` — GUI: состояние эмулятора, что он делает, реальный HWID
   против подменённого, кнопки «Запустить игру / Остановить / Новый HWID /
-  Mock-сервер / Открыть папку», журнал.
+  Mock-сервер / Открыть папку / Папка игры…», журнал.
 - `og_inject.exe` — manual mapper (x64): читает DLL, применяет релокации,
   резолвит импорты, вызывает `DllMainCRTStartup` удалённым потоком, стирает PE
   заголовок. Модуль не попадает в PEB loader lists (Toolhelp/EnumProcessModules
@@ -35,6 +35,19 @@
   видит процесс (MachineGuid тремя путями, volume serial, SMBIOS, MAC, disk
   serial, ComputerName, HwProfileGuid). `--delay ms` — чтобы успеть внедрить DLL.
 - `third_party\minhook` — исходники MinHook.
+
+## Выбор папки игры
+
+- Кнопка **«Папка игры…»** в GUI открывает штатный диалог выбора папки Windows.
+  Принимается только папка, в которой есть `RustClient.exe`; выбранный путь
+  пишется в `%LOCALAPPDATA%\OldGuardEmu\settings.ini` (`[emulator] game_dir=...`)
+  и сразу обновляет статус «Игра: ... — найден».
+- При старте `OldGuardEmu.exe` папка определяется так: сохранённая в `settings.ini`
+  (если там есть `RustClient.exe`) → путь из `%APPDATA%\com.oldproject.oldrust-launcher\game-directory.json`
+  → путь запущенного `RustClient.exe` (автоматически подхватывается и сохраняется)
+  → запасной `Documents\old\OldRust`.
+- Если папка не найдена, эмулятор всё равно открывается — выбери её кнопкой
+  «Папка игры…», после этого можно жать «Запустить игру».
 
 ## Что подменяет hwid_spoof.dll (16 хуков)
 
@@ -137,5 +150,5 @@ cl /std:c++17 /utf-8 /MT /O2 /EHsc /D_WIN32_WINNT=0x0A00 og_inject.cpp /I . /Fe:
 cl /std:c++17 /utf-8 /MT /O2 /EHsc /D_WIN32_WINNT=0x0A00 hwid_probe.cpp /I . /Fe:hwid_probe.exe ^
    /link advapi32.lib iphlpapi.lib ws2_32.lib bcrypt.lib
 cl /std:c++17 /utf-8 /MT /O2 /EHsc /DUNICODE /D_UNICODE emulator_gui.cpp /I . /Fe:OldGuardEmu.exe ^
-   /link user32.lib gdi32.lib advapi32.lib iphlpapi.lib ws2_32.lib shell32.lib /SUBSYSTEM:WINDOWS
+   /link user32.lib gdi32.lib advapi32.lib iphlpapi.lib ws2_32.lib shell32.lib ole32.lib /SUBSYSTEM:WINDOWS
 ```

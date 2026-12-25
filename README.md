@@ -13,7 +13,7 @@ Exe: `Company/CompanyGuard-Emulator/CompanyEmu.exe`.
 
 ## OldRust
 ### [OldRust/OldGuard-Emulator](OldRust/OldGuard-Emulator/)
-OldGuard (OldRust) emulator from the earlier dump: local mock backend, fake launcher/parent, `og_inject.exe` manual mapper, `hwid_spoof.dll` (16 hooks + SMBIOS/registry/volume/MAC/disk spoof + GDI capture substitution), `hwid_probe.exe`, GUI `OldGuardEmu.exe`.
+OldGuard (OldRust) emulator from the earlier dump: local mock backend, fake launcher/parent, `og_inject.exe` manual mapper, `hwid_spoof.dll` (16 hooks + SMBIOS/registry/volume/MAC/disk spoof + GDI capture substitution), `hwid_probe.exe`, GUI `OldGuardEmu.exe` with game-folder picker (`????? ?????`, saved to `%LOCALAPPDATA%\\OldGuardEmu\\settings.ini`, auto-detect from a running `RustClient.exe`).
 
 ## Notes
 - CompanyGuard release c1409 offsets are validated by 16-byte signatures; after a guard update the app refuses to patch until offsets are re-derived.

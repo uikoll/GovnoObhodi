@@ -6,6 +6,9 @@
 #include <winsock2.h>
 #include <windows.h>
 #include <shellapi.h>
+#include <shobjidl.h>
+#include <wrl/client.h>
+using Microsoft::WRL::ComPtr;
 #include <iphlpapi.h>
 #include <tlhelp32.h>
 #include <cstdint>
@@ -23,9 +26,10 @@
 #pragma comment(lib, "iphlpapi.lib")
 #pragma comment(lib, "ws2_32.lib")
 #pragma comment(lib, "shell32.lib")
+#pragma comment(lib, "ole32.lib")
 
-static HWND g_status = nullptr, g_hwid = nullptr, g_log = nullptr;
-static std::wstring g_dir, g_game_dir, g_profile_path, g_ini_dir, g_logbuf;
+static HWND g_hwnd = nullptr, g_status = nullptr, g_hwid = nullptr, g_log = nullptr;
+static std::wstring g_dir, g_game_dir, g_profile_path, g_ini_dir, g_logbuf, g_settings_path;
 static og::HwidProfile g_prof;
 static PROCESS_INFORMATION g_mock{};
 static bool g_mock_started = false;
@@ -41,6 +45,7 @@ static RealHwid g_real;
 
 static const wchar_t* kWndClass = L"OldGuardEmuWnd";
 static const int kTimerId = 1;
+static void refresh_status();
 
 static bool file_exists(const std::wstring& p) {
     return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES;
@@ -161,6 +166,60 @@ static std::wstring detect_game_dir() {
         }
     }
     return L"C:\\Users\\user\\Documents\\old\\OldRust";
+}
+
+static std::wstring load_saved_game_dir() {
+    if (g_settings_path.empty()) return L"";
+    wchar_t buf[1024]{};
+    GetPrivateProfileStringW(L"emulator", L"game_dir", L"", buf, 1023, g_settings_path.c_str());
+    return buf;
+}
+
+static void save_game_dir(const std::wstring& dir) {
+    if (g_settings_path.empty()) return;
+    WritePrivateProfileStringW(L"emulator", L"game_dir", dir.c_str(), g_settings_path.c_str());
+}
+
+static std::wstring game_dir_of_process(DWORD pid) {
+    if (!pid) return L"";
+    HANDLE hp = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!hp) return L"";
+    wchar_t img[MAX_PATH]{}; DWORD sz = MAX_PATH;
+    std::wstring dir;
+    if (QueryFullProcessImageNameW(hp, 0, img, &sz) && sz) {
+        dir = img; size_t k = dir.find_last_of(L"\\/");
+        if (k != std::wstring::npos) dir.resize(k);
+    }
+    CloseHandle(hp);
+    return dir;
+}
+
+static void pick_game_folder() {
+    ComPtr<IFileOpenDialog> dlg;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dlg)))) {
+        append_log(L"Не удалось открыть диалог выбора папки.");
+        return;
+    }
+    DWORD opts = 0;
+    if (SUCCEEDED(dlg->GetOptions(&opts))) dlg->SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+    dlg->SetTitle(L"Выберите папку с RustClient.exe (OldRust)");
+    if (FAILED(dlg->Show(g_hwnd))) return;
+    ComPtr<IShellItem> item;
+    if (FAILED(dlg->GetResult(&item))) return;
+    PWSTR p = nullptr;
+    if (FAILED(item->GetDisplayName(SIGDN_FILESYSPATH, &p)) || !p) return;
+    std::wstring dir = p;
+    CoTaskMemFree(p);
+    for (auto& c : dir) if (c == L'/') c = L'\\';
+    while (dir.size() > 3 && (dir.back() == L'\\' || dir.back() == L'/')) dir.pop_back();
+    if (!file_exists(og::path_join(dir, L"RustClient.exe"))) {
+        append_log(L"В выбранной папке нет RustClient.exe — папка не изменена: %s", dir.c_str());
+        return;
+    }
+    g_game_dir = dir;
+    save_game_dir(dir);
+    append_log(L"Папка игры: %s", g_game_dir.c_str());
+    refresh_status();
 }
 
 static DWORD find_game_pid() {
@@ -503,6 +562,7 @@ static void open_folder() {
 static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_CREATE: {
+        g_hwnd = h;
         HFONT ui = (HFONT)GetStockObject(DEFAULT_GUI_FONT);
         HFONT mono = CreateFontW(-15, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                                  OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
@@ -516,11 +576,12 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         g_status = mk(L"EDIT", L"", ES_MULTILINE | ES_READONLY | WS_VSCROLL | WS_BORDER, 12, 34, 960, 178, 101, mono);
         mk(L"STATIC", L"HWID: реальный (этот ПК) → подменённый (уходит в игру):", SS_LEFT, 12, 218, 960, 18, 102, ui);
         g_hwid = mk(L"EDIT", L"", ES_MULTILINE | ES_READONLY | WS_VSCROLL | WS_BORDER, 12, 238, 960, 206, 103, mono);
-        mk(L"BUTTON", L"Запустить игру (обход лаунчера + HWID)", BS_PUSHBUTTON, 12, 454, 268, 30, 201, ui);
-        mk(L"BUTTON", L"Остановить игру", BS_PUSHBUTTON, 286, 454, 140, 30, 202, ui);
-        mk(L"BUTTON", L"Новый HWID (чистый)", BS_PUSHBUTTON, 432, 454, 160, 30, 203, ui);
-        mk(L"BUTTON", L"Mock-сервер вкл/выкл", BS_PUSHBUTTON, 598, 454, 170, 30, 204, ui);
-        mk(L"BUTTON", L"Открыть папку", BS_PUSHBUTTON, 774, 454, 130, 30, 205, ui);
+        mk(L"BUTTON", L"Запустить игру (обход + HWID)", BS_PUSHBUTTON, 12, 454, 214, 30, 201, ui);
+        mk(L"BUTTON", L"Остановить игру", BS_PUSHBUTTON, 232, 454, 112, 30, 202, ui);
+        mk(L"BUTTON", L"Новый HWID", BS_PUSHBUTTON, 350, 454, 108, 30, 203, ui);
+        mk(L"BUTTON", L"Mock-сервер", BS_PUSHBUTTON, 464, 454, 108, 30, 204, ui);
+        mk(L"BUTTON", L"Открыть папку", BS_PUSHBUTTON, 578, 454, 108, 30, 205, ui);
+        mk(L"BUTTON", L"Папка игры…", BS_PUSHBUTTON, 692, 454, 140, 30, 206, ui);
         mk(L"STATIC", L"Журнал эмулятора:", SS_LEFT, 12, 492, 960, 18, 104, ui);
         g_log = mk(L"EDIT", L"", ES_MULTILINE | ES_READONLY | WS_VSCROLL | WS_BORDER, 12, 512, 960, 178, 105, mono);
         SetTimer(h, kTimerId, 500, nullptr);
@@ -543,6 +604,7 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case 203: new_hwid(); break;
         case 204: toggle_mock(); break;
         case 205: open_folder(); break;
+        case 206: pick_game_folder(); break;
         }
         return 0;
     case WM_DESTROY:
@@ -561,16 +623,29 @@ static std::wstring exe_dir() {
 }
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
+    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     g_dir = exe_dir();
     g_profile_path = og::default_profile_path();
     g_ini_dir = og::path_dir(g_profile_path);
     og::ensure_dir(g_ini_dir);
+    g_settings_path = og::path_join(g_ini_dir, L"settings.ini");
     {
         const std::wstring prank_src = og::path_join(g_dir, L"prank_screen.bmp");
         const std::wstring prank_dst = og::path_join(g_ini_dir, L"prank_screen.bmp");
         if (file_exists(prank_src) && !file_exists(prank_dst)) CopyFileW(prank_src.c_str(), prank_dst.c_str(), FALSE);
     }
-    g_game_dir = detect_game_dir();
+    {
+        const std::wstring saved = load_saved_game_dir();
+        if (!saved.empty() && file_exists(og::path_join(saved, L"RustClient.exe"))) g_game_dir = saved;
+        else g_game_dir = detect_game_dir();
+        const std::wstring proc_dir = game_dir_of_process(find_game_pid());
+        if (!proc_dir.empty() && file_exists(og::path_join(proc_dir, L"RustClient.exe"))) {
+            if (_wcsicmp(proc_dir.c_str(), g_game_dir.c_str()) != 0) {
+                g_game_dir = proc_dir;
+                save_game_dir(proc_dir);
+            }
+        }
+    }
     { bool created = false; og::load_or_create(g_profile_path, g_prof, &created); }
     read_real_hwid(g_real);
 
