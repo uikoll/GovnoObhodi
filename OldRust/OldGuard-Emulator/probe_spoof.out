@@ -1,0 +1,11 @@
+MachineGuid (RegGetValueW):    339fbd2c-1a3f-44d4-ba9b-75783a1aa385
+MachineGuid (RegQueryValueExW):339fbd2c-1a3f-44d4-ba9b-75783a1aa385
+MachineGuid (NtQueryValueKey): 339fbd2c-1a3f-44d4-ba9b-75783a1aa385
+Volume serial:                 DACAD778
+ComputerName:                  DESKTOP-DTNG5B4
+HwProfileGuid:                 {c64f3009-6f4d-42e1-b7b8-69e376d65b1e} (DESKTOP-DTNG5B4)
+SMBIOS: size=603 UUID=e42420b9-3ed1-4869-99d6-4d3a89632658 SysSerial=6J2WRCCWCD BoardSerial=GEABWFZPPG ChassisSerial=KMBJVESK8S
+MAC (GetAdaptersInfo):         36:85:9F:89:F0:A7
+MAC (GetAdaptersAddresses):    36:85:9F:89:F0:A7
+Disk serial (DeviceIoControl): 7KSXXGX9PMWT (Size=396 Off=139 Ret=396)
+GDI capture: BitBlt ok=1 nonblack=9/9 (last=191919); StretchBlt ok=1 nonblack=9/9 (last=191919)
