@@ -11,6 +11,10 @@ Native Windows GUI emulator for CompanyGuard (CompanyRust v2, release c1409):
 - experimental HWID profile (`vendor/cg_hwid_spoof.dll` + `vendor/og_inject.exe`, manual map, 13 API hooks, auto-generated new-PC profile).
 Exe: `Company/CompanyGuard-Emulator/CompanyEmu.exe`.
 
+### [Company/CompanyRust-Antivirus](Company/CompanyRust-Antivirus/)
+Native Windows "antivirus" against CompanyRust (C++17 + Direct2D GUI): scans and removes the game client folder, `PlayerHWID.exe` / `FixServer.exe` / `CDiscordRPC.exe`, `CompanyLauncher` data, registry keys (Run/Uninstall/Defender exclusions/WER LocalDumps), firewall rules, services, scheduled tasks, hosts entries/backup, and processes; includes "??????????" (process watchdog) and "?????????" (hosts + firewall block of magixguard domains and server IPs).
+Exe: `Company/CompanyRust-Antivirus/CompanyRustAntivirus.exe`.
+
 ## OldRust
 ### [OldRust/OldGuard-Emulator](OldRust/OldGuard-Emulator/)
 OldGuard (OldRust) emulator from the earlier dump: local mock backend, fake launcher/parent, `og_inject.exe` manual mapper, `hwid_spoof.dll` (16 hooks + SMBIOS/registry/volume/MAC/disk spoof + GDI capture substitution), `hwid_probe.exe`, GUI `OldGuardEmu.exe` with game-folder picker (`????? ?????`, saved to `%LOCALAPPDATA%\\OldGuardEmu\\settings.ini`, auto-detect from a running `RustClient.exe`).
